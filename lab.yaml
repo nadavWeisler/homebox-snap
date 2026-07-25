@@ -1,0 +1,19 @@
+notes: Photo/text inventory capture for Homebox via local Ollama.
+research: null
+run:
+  command: ./run.sh
+  links:
+  - label: App
+    url: http://127.0.0.1:8088
+deploy:
+  local: http://127.0.0.1:8088
+source_idea: null
+status: active
+tags:
+- homebox
+- ollama
+- inventory
+- mobile
+todo:
+- done: false
+  text: Optional shopping-list export for missing materials

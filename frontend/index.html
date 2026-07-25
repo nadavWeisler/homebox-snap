@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Homebox Snap</title>
+    <link rel="stylesheet" href="/static/vendor/cropper.min.css" />
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <header class="header">
+        <div class="logo" aria-hidden="true">HS</div>
+        <div>
+          <h1>Homebox Snap</h1>
+          <p class="subtitle">Snap a photo or describe an item — local AI fills the details for Homebox</p>
+        </div>
+      </header>
+
+      <section id="status-bar" class="status-bar" hidden></section>
+      <div class="status-actions">
+        <button id="test-btn" class="btn ghost" type="button">Test connections</button>
+      </div>
+      <section id="test-results" class="card test-results" hidden></section>
+
+      <main>
+        <section id="quick-add-section" class="card quick-add">
+          <div class="quick-add-header">
+            <div>
+              <h2>Quick add generic items</h2>
+              <p class="hint">Add common cables, batteries, and other basics — no photo needed.</p>
+            </div>
+            <button id="quick-add-toggle" class="btn ghost" type="button" aria-expanded="false">
+              Show
+            </button>
+          </div>
+
+          <div id="quick-add-panel" class="quick-add-panel">
+            <label>
+              Location
+              <select id="quick-parent-id">
+                <option value="">No location</option>
+              </select>
+            </label>
+
+            <div id="quick-add-filters" class="quick-add-filters"></div>
+            <p id="quick-add-status" class="hint" hidden></p>
+            <div id="quick-add-grid" class="quick-add-grid"></div>
+          </div>
+        </section>
+
+        <section id="text-add-section" class="card text-add">
+          <h2>Describe an item (no photo)</h2>
+          <p class="hint">Type what you have — local AI fills in name, description, and quantity for review.</p>
+          <label>
+            Description
+            <textarea
+              id="text-description"
+              rows="3"
+              maxlength="1000"
+              placeholder="e.g. red DeWalt cordless drill, 20V"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button id="text-analyze-btn" class="btn primary" type="button">Analyze with AI</button>
+          </div>
+          <p id="text-analyze-status" class="hint" hidden></p>
+        </section>
+
+        <section id="capture-section" class="card">
+          <h2>1. Take a photo</h2>
+          <div class="preview-wrap">
+            <video id="camera" autoplay playsinline muted hidden></video>
+            <img id="preview" alt="Captured item" hidden />
+            <div id="preview-placeholder" class="preview-placeholder">
+              <span class="preview-mark">Snap</span>
+              <p>Camera preview will appear here</p>
+            </div>
+          </div>
+
+          <div class="actions">
+            <label id="take-photo-btn" class="btn primary">
+              Take photo
+              <input id="camera-input" type="file" accept="image/*" capture="environment" hidden />
+            </label>
+            <label class="btn secondary">
+              Choose from gallery
+              <input id="file-input" type="file" accept="image/*" hidden />
+            </label>
+            <button id="capture-btn" class="btn secondary" type="button" hidden>Use live camera</button>
+            <button id="snap-btn" class="btn primary" type="button" hidden>Capture</button>
+            <button id="retake-btn" class="btn ghost" type="button" hidden>Retake</button>
+          </div>
+          <p id="camera-hint" class="hint camera-hint" hidden>
+            Live camera preview needs HTTPS. Use “Take photo” to open your phone’s camera app.
+          </p>
+        </section>
+
+        <section id="crop-section" class="card" hidden>
+          <h2>2. Crop photo</h2>
+          <p class="hint">Drag to select the item. Pinch or scroll to zoom on mobile.</p>
+          <div class="crop-wrap">
+            <img id="crop-image" alt="Crop preview" />
+          </div>
+          <div class="actions">
+            <button id="crop-btn" class="btn primary" type="button">Crop &amp; analyze</button>
+            <button id="skip-crop-btn" class="btn secondary" type="button">Use full image</button>
+            <button id="crop-retake-btn" class="btn ghost" type="button">Retake</button>
+          </div>
+        </section>
+
+        <section id="review-section" class="card" hidden>
+          <h2>3. Review &amp; add</h2>
+          <p id="analyze-status" class="hint"></p>
+
+          <form id="item-form">
+            <label>
+              Name
+              <input id="name" name="name" required maxlength="255" />
+            </label>
+
+            <label>
+              Description
+              <textarea id="description" name="description" rows="4" maxlength="1000"></textarea>
+            </label>
+
+            <div class="row">
+              <label>
+                Quantity
+                <input id="quantity" name="quantity" type="number" min="1" value="1" />
+              </label>
+
+              <label>
+                Location
+                <select id="parent-id" name="parent_id">
+                  <option value="">No location</option>
+                </select>
+              </label>
+            </div>
+
+            <button id="submit-btn" class="btn primary full" type="submit" disabled>
+              Add to Homebox
+            </button>
+          </form>
+        </section>
+
+        <section id="success-section" class="card success" hidden>
+          <h2>Added to inventory</h2>
+          <p id="success-message"></p>
+          <button id="another-btn" class="btn primary" type="button">Add another item</button>
+        </section>
+      </main>
+    </div>
+
+    <script src="/static/vendor/cropper.min.js"></script>
+    <script src="/static/app.js?v=4" type="module"></script>
+  </body>
+</html>
