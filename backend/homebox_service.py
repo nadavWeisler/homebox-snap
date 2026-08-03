@@ -1,3 +1,4 @@
+import time
 from typing import Any
 
 import httpx
@@ -150,8 +151,6 @@ async def check_connection() -> dict[str, Any]:
 
 
 async def test_connection() -> dict[str, Any]:
-    import time
-
     started = time.perf_counter()
 
     if not settings.homebox_api_key:

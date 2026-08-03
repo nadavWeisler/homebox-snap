@@ -14,7 +14,14 @@ const cropBtn = document.getElementById("crop-btn");
 const skipCropBtn = document.getElementById("skip-crop-btn");
 const cropRetakeBtn = document.getElementById("crop-retake-btn");
 const reviewSection = document.getElementById("review-section");
+const multiReviewSection = document.getElementById("multi-review-section");
 const analyzeStatus = document.getElementById("analyze-status");
+const multiAnalyzeStatus = document.getElementById("multi-analyze-status");
+const multiItemList = document.getElementById("multi-item-list");
+const multiAddBtn = document.getElementById("multi-add-btn");
+const multiRetakeBtn = document.getElementById("multi-retake-btn");
+const multiParentSelect = document.getElementById("multi-parent-id");
+const multiItemsToggle = document.getElementById("multi-items-toggle");
 const itemForm = document.getElementById("item-form");
 const submitBtn = document.getElementById("submit-btn");
 const successSection = document.getElementById("success-section");
@@ -36,6 +43,7 @@ const textAnalyzeStatus = document.getElementById("text-analyze-status");
 
 let standardCatalog = { categories: [], items: [] };
 let quickAddCategory = "all";
+let pendingItems = [];
 
 function escapeHtml(value) {
   return String(value).replace(
@@ -64,6 +72,9 @@ const canUseLiveCamera =
   window.isSecureContext &&
   typeof navigator.mediaDevices?.getUserMedia === "function";
 
+const MAX_IMAGE_EDGE = 1600;
+const JPEG_QUALITY = 0.82;
+
 function setupCaptureUi() {
   if (canUseLiveCamera) {
     captureBtn.hidden = false;
@@ -80,6 +91,54 @@ function showCaptureActions() {
   captureBtn.hidden = !canUseLiveCamera;
   snapBtn.hidden = true;
   retakeBtn.hidden = true;
+}
+
+function loadImageElement(blob) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error("Could not read image"));
+    };
+    img.src = url;
+  });
+}
+
+async function compressImage(blob, { maxEdge = MAX_IMAGE_EDGE, quality = JPEG_QUALITY } = {}) {
+  if (!blob || !blob.type?.startsWith("image/")) return blob;
+
+  try {
+    const img = await loadImageElement(blob);
+    const longest = Math.max(img.width, img.height);
+    const scale = longest > maxEdge ? maxEdge / longest : 1;
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    // Skip re-encode when already small enough and JPEG.
+    if (scale === 1 && blob.type === "image/jpeg" && blob.size < 900_000) {
+      return blob;
+    }
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const compressed = await new Promise((resolve) => {
+      canvas.toBlob((result) => resolve(result), "image/jpeg", quality);
+    });
+
+    if (!compressed) return blob;
+    return compressed.size < blob.size ? compressed : blob;
+  } catch {
+    return blob;
+  }
 }
 
 async function loadHealth() {
@@ -138,7 +197,7 @@ function renderTestResults(data) {
           (row) => `
         <li class="${row.ok ? "ok" : "fail"}">
           <div class="label">${row.ok ? "✓" : "✗"} ${row.label}</div>
-          <div class="detail">${row.detail}</div>
+          <div class="detail">${escapeHtml(row.detail)}</div>
         </li>
       `
         )
@@ -154,7 +213,7 @@ function renderTestResults(data) {
 
 async function runConnectionTest() {
   testBtn.disabled = true;
-  testBtn.textContent = "Testing…";
+  testBtn.textContent = "…";
   testResults.hidden = false;
   testResults.innerHTML = "<p class='hint'>Testing Ollama model and Homebox… this may take up to a minute.</p>";
 
@@ -164,10 +223,10 @@ async function runConnectionTest() {
     if (!res.ok) throw new Error(formatError(data.detail) || "Test failed");
     renderTestResults(data);
   } catch (err) {
-    testResults.innerHTML = `<p class="hint">Test failed: ${err.message}</p>`;
+    testResults.innerHTML = `<p class="hint">Test failed: ${escapeHtml(err.message)}</p>`;
   } finally {
     testBtn.disabled = false;
-    testBtn.textContent = "Test connections";
+    testBtn.textContent = "Test";
   }
 }
 
@@ -176,8 +235,9 @@ async function loadLocations() {
     const res = await fetch("/api/locations");
     if (!res.ok) return;
     const data = await res.json();
+    const selects = [parentSelect, quickParentSelect, multiParentSelect].filter(Boolean);
     for (const loc of data.locations || []) {
-      for (const select of [parentSelect, quickParentSelect].filter(Boolean)) {
+      for (const select of selects) {
         const option = document.createElement("option");
         option.value = loc.id;
         option.textContent = loc.name;
@@ -203,7 +263,7 @@ function renderQuickAddFilters() {
         class="chip${quickAddCategory === chip.id ? " active" : ""}"
         data-category="${chip.id}"
       >
-        ${chip.label}
+        ${escapeHtml(chip.label)}
       </button>
     `
     )
@@ -271,8 +331,8 @@ function renderQuickAddItems() {
       <article class="quick-item" data-preset-id="${item.id}">
         <img src="${item.image_url}" alt="" loading="lazy" />
         <div class="quick-item-body">
-          <strong>${item.name}</strong>
-          <p>${item.description}</p>
+          <strong>${escapeHtml(item.name)}</strong>
+          <p>${escapeHtml(item.description)}</p>
           ${renderQuickAddOptions(item)}
           <div class="quick-item-actions">
             <label>
@@ -302,7 +362,6 @@ function renderQuickAddItems() {
         selects.filter((s) => s.value).map((s) => [s.dataset.option, s.value])
       );
 
-    // Show the name this will create, so option choices are not a guess.
     const syncTitle = () => {
       if (selects.length > 0) title.textContent = previewName(item, chosenOptions());
     };
@@ -424,6 +483,7 @@ function hideCaptureActions() {
 
 function showPreviewFromBlob(blob) {
   currentBlob = blob;
+  pendingItems = [];
   stopCamera();
   clearCropImage();
   revokePreviewUrl();
@@ -431,6 +491,7 @@ function showPreviewFromBlob(blob) {
   preview.hidden = true;
   previewPlaceholder.hidden = true;
   reviewSection.hidden = true;
+  multiReviewSection.hidden = true;
   successSection.hidden = true;
   hideCaptureActions();
 
@@ -463,23 +524,40 @@ function canvasToBlob(canvas) {
   });
 }
 
+function wantsMultipleItems() {
+  return Boolean(multiItemsToggle?.checked);
+}
+
 async function proceedWithBlob(blob) {
   destroyCropper();
   cropSection.hidden = true;
 
+  const prepared = await compressImage(blob);
+  currentBlob = prepared;
+
   revokePreviewUrl();
-  previewObjectUrl = URL.createObjectURL(blob);
+  previewObjectUrl = URL.createObjectURL(prepared);
   preview.src = previewObjectUrl;
   preview.hidden = false;
   previewPlaceholder.hidden = true;
   retakeBtn.hidden = false;
 
-  reviewSection.hidden = false;
+  reviewSection.hidden = true;
+  multiReviewSection.hidden = true;
   successSection.hidden = true;
-  submitBtn.disabled = true;
-  analyzeStatus.textContent = "Analyzing photo with AI…";
 
-  await analyzeImage(blob);
+  if (wantsMultipleItems()) {
+    multiReviewSection.hidden = false;
+    multiAddBtn.disabled = true;
+    multiAnalyzeStatus.textContent = "Finding products in the photo…";
+    multiItemList.innerHTML = "";
+  } else {
+    reviewSection.hidden = false;
+    submitBtn.disabled = true;
+    analyzeStatus.textContent = "Analyzing photo with AI…";
+  }
+
+  await analyzeImage(prepared, wantsMultipleItems());
 }
 
 async function confirmCrop() {
@@ -532,7 +610,7 @@ async function startCamera() {
     captureBtn.hidden = true;
     snapBtn.hidden = false;
     retakeBtn.hidden = false;
-  } catch (err) {
+  } catch {
     previewPlaceholder.hidden = false;
     cameraHint.hidden = false;
     cameraHint.textContent =
@@ -554,17 +632,22 @@ function resetCapture() {
   stopCamera();
   clearCropImage();
   currentBlob = null;
+  pendingItems = [];
   revokePreviewUrl();
   preview.hidden = true;
   preview.src = "";
   previewPlaceholder.hidden = false;
   cropSection.hidden = true;
   reviewSection.hidden = true;
+  multiReviewSection.hidden = true;
+  multiItemList.innerHTML = "";
   successSection.hidden = true;
   showCaptureActions();
   itemForm.reset();
   submitBtn.disabled = true;
+  multiAddBtn.disabled = true;
   analyzeStatus.textContent = "";
+  multiAnalyzeStatus.textContent = "";
   if (textDescription) textDescription.value = "";
   if (textAnalyzeStatus) {
     textAnalyzeStatus.hidden = true;
@@ -578,6 +661,7 @@ function fillReviewFromExtracted(item, statusEl, statusMessage) {
   document.getElementById("quantity").value = item.quantity || 1;
 
   cropSection.hidden = true;
+  multiReviewSection.hidden = true;
   reviewSection.hidden = false;
   successSection.hidden = true;
   submitBtn.disabled = false;
@@ -587,6 +671,92 @@ function fillReviewFromExtracted(item, statusEl, statusMessage) {
     statusEl.textContent = statusMessage;
   }
   analyzeStatus.textContent = statusMessage;
+}
+
+function renderMultiItems(items) {
+  pendingItems = items.map((item, index) => ({
+    id: `item-${index}`,
+    name: item.name || "",
+    description: item.description || "",
+    quantity: item.quantity || 1,
+    include: true,
+  }));
+
+  multiItemList.innerHTML = pendingItems
+    .map(
+      (item, index) => `
+      <article class="multi-item" data-index="${index}">
+        <label class="multi-item-include">
+          <input type="checkbox" data-include checked />
+          <span>Include</span>
+        </label>
+        <label>
+          Name
+          <input type="text" data-field="name" maxlength="255" value="${escapeHtml(item.name)}" required />
+        </label>
+        <label>
+          Description
+          <textarea data-field="description" rows="3" maxlength="1000">${escapeHtml(item.description)}</textarea>
+        </label>
+        <label class="multi-item-qty">
+          Qty
+          <input type="number" data-field="quantity" min="1" value="${item.quantity}" />
+        </label>
+        <button type="button" class="btn ghost compact" data-remove>Remove</button>
+      </article>
+    `
+    )
+    .join("");
+
+  for (const card of multiItemList.querySelectorAll(".multi-item")) {
+    const index = Number(card.dataset.index);
+    const include = card.querySelector("[data-include]");
+    const removeBtn = card.querySelector("[data-remove]");
+
+    include.addEventListener("change", () => {
+      pendingItems[index].include = include.checked;
+      card.classList.toggle("is-excluded", !include.checked);
+      syncMultiAddButton();
+    });
+
+    for (const field of card.querySelectorAll("[data-field]")) {
+      field.addEventListener("input", () => {
+        const key = field.dataset.field;
+        pendingItems[index][key] =
+          key === "quantity" ? Math.max(1, Number(field.value) || 1) : field.value;
+        syncMultiAddButton();
+      });
+    }
+
+    removeBtn.addEventListener("click", () => {
+      pendingItems[index].include = false;
+      card.remove();
+      syncMultiAddButton();
+    });
+  }
+
+  syncMultiAddButton();
+}
+
+function syncMultiAddButton() {
+  const selected = pendingItems.filter((item) => item.include && item.name.trim());
+  multiAddBtn.disabled = selected.length === 0;
+  multiAddBtn.textContent =
+    selected.length <= 1
+      ? "Add to Homebox"
+      : `Add ${selected.length} products to Homebox`;
+}
+
+function selectedPendingItems() {
+  const parentId = multiParentSelect?.value || null;
+  return pendingItems
+    .filter((item) => item.include && item.name.trim())
+    .map((item) => ({
+      name: item.name.trim(),
+      description: item.description || null,
+      quantity: Math.max(1, Number(item.quantity) || 1),
+      parent_id: parentId,
+    }));
 }
 
 async function analyzeTextDescription() {
@@ -600,11 +770,13 @@ async function analyzeTextDescription() {
   }
 
   currentBlob = null;
+  pendingItems = [];
   revokePreviewUrl();
   preview.hidden = true;
   preview.src = "";
   previewPlaceholder.hidden = false;
   cropSection.hidden = true;
+  multiReviewSection.hidden = true;
   stopCamera();
   showCaptureActions();
 
@@ -646,22 +818,84 @@ async function analyzeTextDescription() {
   }
 }
 
-async function analyzeImage(blob) {
+async function analyzeImage(blob, multiple) {
   const formData = new FormData();
   formData.append("image", blob, "capture.jpg");
+  formData.append("multiple", multiple ? "true" : "false");
 
   try {
     const res = await fetch("/api/analyze", { method: "POST", body: formData });
     const data = await res.json();
     if (!res.ok) throw new Error(formatError(data.detail) || "Analysis failed");
 
+    const items = Array.isArray(data.items) && data.items.length ? data.items : [data.extracted];
+
+    if (multiple) {
+      renderMultiItems(items);
+      multiAnalyzeStatus.textContent =
+        items.length === 1
+          ? "Found 1 product — review and add, or retake if this should be multiple items."
+          : `Found ${items.length} products — edit or remove any, then add to Homebox.`;
+      return;
+    }
+
     fillReviewFromExtracted(
-      data.extracted,
+      items[0],
       null,
       "Review the details below, then add to Homebox.",
     );
   } catch (err) {
-    analyzeStatus.textContent = `Analysis failed: ${err.message}`;
+    const message = `Analysis failed: ${err.message}`;
+    if (multiple) {
+      multiAnalyzeStatus.textContent = message;
+    } else {
+      analyzeStatus.textContent = message;
+    }
+  }
+}
+
+function successCopyForCreate(data, fallbackName) {
+  const name = data.item?.name || fallbackName;
+  if (data.image_uploaded) {
+    return `"${name}" was added to your Homebox inventory with photo.`;
+  }
+  if (data.image_error) {
+    return `"${name}" was added, but the photo failed to upload: ${data.image_error}`;
+  }
+  return `"${name}" was added to your Homebox inventory.`;
+}
+
+async function submitBatchItems() {
+  const items = selectedPendingItems();
+  if (!items.length) return;
+
+  multiAddBtn.disabled = true;
+  multiAddBtn.textContent = "Adding…";
+
+  const formData = new FormData();
+  formData.append("items_json", JSON.stringify(items));
+  formData.append("attach_image_to_all", "true");
+  if (currentBlob) {
+    formData.append("image", currentBlob, "capture.jpg");
+  }
+
+  try {
+    const res = await fetch("/api/items/batch", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(formatError(data.detail) || "Failed to add items");
+
+    multiReviewSection.hidden = true;
+    successSection.hidden = false;
+    const photoNote =
+      data.image_attached > 0
+        ? ` Photo attached to ${data.image_attached}.`
+        : currentBlob
+          ? " Items were created, but photo attachment failed."
+          : "";
+    successMessage.textContent = `Added ${data.created} product${data.created === 1 ? "" : "s"} to Homebox.${photoNote}`;
+  } catch (err) {
+    multiAnalyzeStatus.textContent = `Could not add items: ${err.message}`;
+    syncMultiAddButton();
   }
 }
 
@@ -678,19 +912,21 @@ bindClick(cropRetakeBtn, resetCapture);
 bindClick(retakeBtn, resetCapture);
 bindClick(anotherBtn, resetCapture);
 bindClick(textAnalyzeBtn, analyzeTextDescription);
+bindClick(multiAddBtn, submitBatchItems);
+bindClick(multiRetakeBtn, resetCapture);
 
 if (fileInput) {
-  fileInput.addEventListener("change", () => {
+  fileInput.addEventListener("change", async () => {
     const file = fileInput.files?.[0];
-    if (file) showPreviewFromBlob(file);
+    if (file) showPreviewFromBlob(await compressImage(file, { maxEdge: 2400, quality: 0.9 }));
     fileInput.value = "";
   });
 }
 
 if (cameraInput) {
-  cameraInput.addEventListener("change", () => {
+  cameraInput.addEventListener("change", async () => {
     const file = cameraInput.files?.[0];
-    if (file) showPreviewFromBlob(file);
+    if (file) showPreviewFromBlob(await compressImage(file, { maxEdge: 2400, quality: 0.9 }));
     cameraInput.value = "";
   });
 }
@@ -703,7 +939,8 @@ if (itemForm) {
 
     const formData = new FormData(itemForm);
     if (currentBlob) {
-      formData.append("image", currentBlob, "capture.jpg");
+      const prepared = await compressImage(currentBlob);
+      formData.append("image", prepared, "capture.jpg");
     }
 
     try {
@@ -713,9 +950,7 @@ if (itemForm) {
 
       reviewSection.hidden = true;
       successSection.hidden = false;
-      successMessage.textContent = `"${data.item?.name || formData.get("name")}" was added to your Homebox inventory${
-        data.image_uploaded ? " with photo" : ""
-      }.`;
+      successMessage.textContent = successCopyForCreate(data, formData.get("name"));
     } catch (err) {
       analyzeStatus.textContent = `Could not add item: ${err.message}`;
       submitBtn.disabled = false;

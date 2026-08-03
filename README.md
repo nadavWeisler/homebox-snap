@@ -9,8 +9,10 @@ Also includes **Quick add** presets for everyday consumables (cables, batteries,
 ## Features
 
 - Snap or upload a photo → crop → AI extraction → review → create Homebox entity + attachment
+- **Multiple products in one photo** — toggle before capture; AI lists each item for review, then batch-add
 - Describe an item in text (no photo) → AI expands fields → create entity
 - Quick-add presets with optional parameters (cable length, drive capacity, etc.)
+- Client-side image compression before AI analysis
 - Connection self-test for Ollama and Homebox
 - Mobile-friendly UI (works over LAN / Tailscale)
 
@@ -72,11 +74,11 @@ Open `http://localhost:8088` (use your LAN or Tailscale IP from a phone).
 
 ### Snap a photo
 
-1. Take or upload a photo
-2. Optionally crop to the item
-3. The model extracts item details as JSON
-4. Review/edit name, description, quantity, and location
-5. Submit to create a Homebox entity via `POST /api/v1/entities` and upload the photo as the primary attachment
+1. Take or upload a photo (optionally enable **Multiple products in this photo**)
+2. Optionally crop to the item(s)
+3. The model extracts item details as JSON — one entry, or a list when multi-item is on
+4. Review/edit name, description, quantity, and location (or edit/remove each product in the list)
+5. Submit to create Homebox entities via `POST /api/v1/entities` and upload the photo as the primary attachment (shared across batch items)
 
 ### Quick add (generic items)
 
@@ -91,9 +93,10 @@ Presets can carry pick-lists (capacity, cable length, etc.). Chosen values are f
 | `GET /api/health` | Ollama + Homebox status |
 | `POST /api/test-connections` | Live connectivity check |
 | `GET /api/locations` | Homebox locations |
-| `POST /api/analyze` | Extract fields from an image |
+| `POST /api/analyze` | Extract fields from an image (`multiple=true` for several products) |
 | `POST /api/analyze-text` | Extract fields from a text description |
-| `POST /api/items` | Create entity (+ optional image) |
+| `POST /api/items` | Create entity (+ optional image; item kept if photo upload fails) |
+| `POST /api/items/batch` | Create several entities from one photo session |
 | `GET /api/standard-items` | Quick-add presets |
 | `POST /api/standard-items` | Add a preset item |
 

@@ -12,64 +12,19 @@
     <div class="app">
       <header class="header">
         <div class="logo" aria-hidden="true">HS</div>
-        <div>
+        <div class="header-copy">
           <h1>Homebox Snap</h1>
-          <p class="subtitle">Snap a photo or describe an item — local AI fills the details for Homebox</p>
+          <p class="subtitle">Snap a photo — local AI fills Homebox details</p>
         </div>
+        <button id="test-btn" class="btn ghost compact status-test-btn" type="button">Test</button>
       </header>
 
       <section id="status-bar" class="status-bar" hidden></section>
-      <div class="status-actions">
-        <button id="test-btn" class="btn ghost" type="button">Test connections</button>
-      </div>
       <section id="test-results" class="card test-results" hidden></section>
 
       <main>
-        <section id="quick-add-section" class="card quick-add">
-          <div class="quick-add-header">
-            <div>
-              <h2>Quick add generic items</h2>
-              <p class="hint">Add common cables, batteries, and other basics — no photo needed.</p>
-            </div>
-            <button id="quick-add-toggle" class="btn ghost" type="button" aria-expanded="false">
-              Show
-            </button>
-          </div>
-
-          <div id="quick-add-panel" class="quick-add-panel">
-            <label>
-              Location
-              <select id="quick-parent-id">
-                <option value="">No location</option>
-              </select>
-            </label>
-
-            <div id="quick-add-filters" class="quick-add-filters"></div>
-            <p id="quick-add-status" class="hint" hidden></p>
-            <div id="quick-add-grid" class="quick-add-grid"></div>
-          </div>
-        </section>
-
-        <section id="text-add-section" class="card text-add">
-          <h2>Describe an item (no photo)</h2>
-          <p class="hint">Type what you have — local AI fills in name, description, and quantity for review.</p>
-          <label>
-            Description
-            <textarea
-              id="text-description"
-              rows="3"
-              maxlength="1000"
-              placeholder="e.g. red DeWalt cordless drill, 20V"
-            ></textarea>
-          </label>
-          <div class="actions">
-            <button id="text-analyze-btn" class="btn primary" type="button">Analyze with AI</button>
-          </div>
-          <p id="text-analyze-status" class="hint" hidden></p>
-        </section>
-
         <section id="capture-section" class="card">
-          <h2>1. Take a photo</h2>
+          <h2>Take a photo</h2>
           <div class="preview-wrap">
             <video id="camera" autoplay playsinline muted hidden></video>
             <img id="preview" alt="Captured item" hidden />
@@ -78,6 +33,11 @@
               <p>Camera preview will appear here</p>
             </div>
           </div>
+
+          <label class="toggle-row">
+            <input id="multi-items-toggle" type="checkbox" />
+            <span>Multiple products in this photo</span>
+          </label>
 
           <div class="actions">
             <label id="take-photo-btn" class="btn primary">
@@ -98,7 +58,7 @@
         </section>
 
         <section id="crop-section" class="card" hidden>
-          <h2>2. Crop photo</h2>
+          <h2>Crop photo</h2>
           <p class="hint">Drag to select the item. Pinch or scroll to zoom on mobile.</p>
           <div class="crop-wrap">
             <img id="crop-image" alt="Crop preview" />
@@ -111,7 +71,7 @@
         </section>
 
         <section id="review-section" class="card" hidden>
-          <h2>3. Review &amp; add</h2>
+          <h2>Review &amp; add</h2>
           <p id="analyze-status" class="hint"></p>
 
           <form id="item-form">
@@ -145,15 +105,79 @@
           </form>
         </section>
 
+        <section id="multi-review-section" class="card" hidden>
+          <h2>Review products</h2>
+          <p id="multi-analyze-status" class="hint"></p>
+
+          <label>
+            Location for all
+            <select id="multi-parent-id">
+              <option value="">No location</option>
+            </select>
+          </label>
+
+          <div id="multi-item-list" class="multi-item-list"></div>
+
+          <div class="actions multi-actions">
+            <button id="multi-add-btn" class="btn primary full" type="button" disabled>
+              Add all to Homebox
+            </button>
+            <button id="multi-retake-btn" class="btn ghost" type="button">Retake</button>
+          </div>
+        </section>
+
         <section id="success-section" class="card success" hidden>
           <h2>Added to inventory</h2>
           <p id="success-message"></p>
           <button id="another-btn" class="btn primary" type="button">Add another item</button>
         </section>
+
+        <section id="text-add-section" class="card text-add">
+          <h2>Describe an item (no photo)</h2>
+          <p class="hint">Type what you have — local AI fills in name, description, and quantity for review.</p>
+          <label>
+            Description
+            <textarea
+              id="text-description"
+              rows="3"
+              maxlength="1000"
+              placeholder="e.g. red DeWalt cordless drill, 20V"
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button id="text-analyze-btn" class="btn primary" type="button">Analyze with AI</button>
+          </div>
+          <p id="text-analyze-status" class="hint" hidden></p>
+        </section>
+
+        <section id="quick-add-section" class="card quick-add">
+          <div class="quick-add-header">
+            <div>
+              <h2>Quick add generic items</h2>
+              <p class="hint">Add common cables, batteries, and other basics — no photo needed.</p>
+            </div>
+            <button id="quick-add-toggle" class="btn ghost" type="button" aria-expanded="false">
+              Show
+            </button>
+          </div>
+
+          <div id="quick-add-panel" class="quick-add-panel">
+            <label>
+              Location
+              <select id="quick-parent-id">
+                <option value="">No location</option>
+              </select>
+            </label>
+
+            <div id="quick-add-filters" class="quick-add-filters"></div>
+            <p id="quick-add-status" class="hint" hidden></p>
+            <div id="quick-add-grid" class="quick-add-grid"></div>
+          </div>
+        </section>
       </main>
     </div>
 
     <script src="/static/vendor/cropper.min.js"></script>
-    <script src="/static/app.js?v=4" type="module"></script>
+    <script src="/static/app.js?v=5" type="module"></script>
   </body>
 </html>
