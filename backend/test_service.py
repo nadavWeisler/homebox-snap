@@ -5,7 +5,7 @@ import httpx
 from backend.config import settings
 
 
-async def test_ollama_model() -> dict:
+async def check_ollama_model() -> dict:
     started = time.perf_counter()
 
     try:
